@@ -326,3 +326,9 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test n == 2 && buf[1:n, :] == [4 40; 5 50]
     end
 end
+
+using Aqua
+
+@testset "Aqua" begin
+    Aqua.test_all(DedispersionBase)
+end

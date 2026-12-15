@@ -1,16 +1,30 @@
-# DedispersionBase.jl
+<div align="center">
+<h1><code>DedispersionBase.jl</code></h1>
+<h4><i>The shared core of the dedispersion packages, in Julia.</i></h4>
+<br/>
 
-The shared core of the `*Dedispersion.jl` packages:
-[DirectDedispersion](../DirectDedispersion), [SubbandDedispersion](../SubbandDedispersion),
-[TreeDedispersion](../TreeDedispersion), [FourierDedispersion](../FourierDedispersion),
-[FastDedispersion](../FastDedispersion), and, for its constant and band helpers,
-[RollingDedispersion](../RollingDedispersion). It holds the API they all share,
-so each package keeps only its algorithm, and every package has the same API.
+![License][license]
+![GitHub Stars][stars]
+[![Gitmoji Badge][gitmoji_badge]][gitmoji]
 
-## The API every package has
+<br/>
+</div>
 
-Shown here for DirectDedispersion's `dd` and `DDPlan`. The other packages
-differ only in these names and in their plans' keywords:
+<div align="justify">
+
+This package is the shared core of the `*Dedispersion.jl` packages: [**`DirectDedispersion.jl`**][direct], [**`SubbandDedispersion.jl`**][subband], [**`TreeDedispersion.jl`**][tree], [**`FourierDedispersion.jl`**][fourier] and [**`FastDedispersion.jl`**][fast], and, for its constant and band helpers, [**`RollingDedispersion.jl`**][rolling]. It holds the API they all share, so each package keeps only its algorithm, and every package has the same API. Users need not load it themselves: each package reexports what they need, and [**`Dedispersion.jl`**][dedispersion] loads them all.
+
+Install it by typing and running:
+
+```bash
+] add DedispersionBase
+```
+
+in the Julia REPL.
+
+## Usage
+
+The API every package has is shown here for DirectDedispersion's `dd` and `DDPlan`. The other packages differ only in these names and in their plans' keywords:
 
 ```julia
 plan = DDPlan(fₕ, Δf, nf, δt, dms; kw...)             # any vector of DMs
@@ -103,3 +117,17 @@ its levels needs a buffer of its own.
   claimed dynamically, and each task has its own scratch `s`.
 - `KDM`, `delay(f, fᵣ, δt, dm; kdm)`, `chanfreq`, `checkband`, `checkdms`.
 - `appendrows`, `droprows!`: growable time-first buffers for streams.
+
+</div>
+
+[gitmoji]: https://gitmoji.dev
+[direct]: https://github.com/astrogewgaw/DirectDedispersion.jl
+[subband]: https://github.com/astrogewgaw/SubbandDedispersion.jl
+[tree]: https://github.com/astrogewgaw/TreeDedispersion.jl
+[fourier]: https://github.com/astrogewgaw/FourierDedispersion.jl
+[fast]: https://github.com/astrogewgaw/FastDedispersion.jl
+[rolling]: https://github.com/astrogewgaw/RollingDedispersion.jl
+[dedispersion]: https://github.com/astrogewgaw/Dedispersion.jl
+[gitmoji_badge]: https://img.shields.io/badge/gitmoji-%20😜%20😍-FFDD67.svg?style=for-the-badge
+[stars]: https://img.shields.io/github/stars/astrogewgaw/DedispersionBase.jl?style=for-the-badge
+[license]: https://img.shields.io/github/license/astrogewgaw/DedispersionBase.jl?style=for-the-badge
