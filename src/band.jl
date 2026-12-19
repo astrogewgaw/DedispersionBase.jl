@@ -31,8 +31,11 @@ positive sampling time, a non-negative bandwidth (positive with `strict =
 true`), and a positive lowest channel frequency, which it returns.
 """
 function checkband(fₕ, Δf, nf, δt; minchans::Integer = 1, strict::Bool = false)
-    nf ≥ minchans ||
-        throw(ArgumentError("need at least $minchans channel$(minchans == 1 ? "" : "s"), got nf = $nf"))
+    nf ≥ minchans || throw(
+        ArgumentError(
+            "need at least $minchans channel$(minchans == 1 ? "" : "s"), got nf = $nf"
+        ),
+    )
     δt > 0 || throw(ArgumentError("sampling time must be positive, got δt = $δt"))
     if strict
         Δf > 0 || throw(ArgumentError("bandwidth must be positive, got Δf = $Δf"))
@@ -41,7 +44,7 @@ function checkband(fₕ, Δf, nf, δt; minchans::Integer = 1, strict::Bool = fal
     end
     fₗ = chanfreq(fₕ, Δf, nf, nf)
     fₗ > 0 || throw(ArgumentError("lowest channel frequency must be positive, got $fₗ MHz"))
-    fₗ
+    return fₗ
 end
 
 """
@@ -52,5 +55,5 @@ Checks that there is at least one DM, and that none is negative.
 function checkdms(dms)
     isempty(dms) && throw(ArgumentError("need at least one DM"))
     all(≥(0), dms) || throw(ArgumentError("DMs must be non-negative"))
-    nothing
+    return nothing
 end

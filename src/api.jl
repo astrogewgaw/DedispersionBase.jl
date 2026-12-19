@@ -1,5 +1,3 @@
-using TimeDomainRadioData: DynamicSpectrum, bandwidth, fhigh, sampletime
-
 """
     blockkw(P, nt)
 
@@ -11,10 +9,10 @@ blockkw(::Type, nt) = (;)
 _mergekw(P, nt, kw) = merge(blockkw(P, nt), kw)
 
 function _option(opts, name, default)
-    for o ∈ opts
+    for o in opts
         Meta.isexpr(o, :(=)) && o.args[1] === name && return o.args[2]
     end
-    default
+    return default
 end
 
 """
@@ -35,19 +33,35 @@ and with `dmgrid = true`, for plans of arbitrary DM trials,
 macro planforms(P, opts...)
     dmgrid = _option(opts, :dmgrid, true)
     ex = quote
-        $P(spec::$DynamicSpectrum, args...; kw...) =
-            $P($fhigh(spec), $bandwidth(spec), $nchans(spec), $sampletime(spec), args...;
-               $_mergekw($P, $nsamples(spec), kw)...)
+        $P(spec::$DynamicSpectrum, args...; kw...) = $P(
+            $fhigh(spec),
+            $bandwidth(spec),
+            $nchans(spec),
+            $sampletime(spec),
+            args...;
+            $_mergekw($P, $nsamples(spec), kw)...,
+        )
     end
     if dmgrid
-        push!(ex.args, quote
-            $P(fₕ::Real, Δf::Real, nf::Integer, δt::Real, dmₗ::Real, dmₕ::Real, ndms::Integer; kw...) =
-                $P(fₕ, Δf, nf, δt, $range(dmₗ, dmₕ, ndms); kw...)
-            $P(spec::$DynamicSpectrum, dmₗ::Real, dmₕ::Real, ndms::Integer; kw...) =
-                $P(spec, $range(dmₗ, dmₕ, ndms); kw...)
-        end)
+        push!(
+            ex.args,
+            quote
+                $P(
+                    fₕ::Real,
+                    Δf::Real,
+                    nf::Integer,
+                    δt::Real,
+                    dmₗ::Real,
+                    dmₕ::Real,
+                    ndms::Integer;
+                    kw...,
+                ) = $P(fₕ, Δf, nf, δt, $range(dmₗ, dmₕ, ndms); kw...)
+                $P(spec::$DynamicSpectrum, dmₗ::Real, dmₕ::Real, ndms::Integer; kw...) =
+                    $P(spec, $range(dmₗ, dmₕ, ndms); kw...)
+            end,
+        )
     end
-    esc(ex)
+    return esc(ex)
 end
 
 """
@@ -78,12 +92,19 @@ macro dedispersion_api(name, name!, P, rest...)
         $name!(out, spec::$D, plan::$P) = $dedisperse!(out, spec, plan)
 
         $name(I::AbstractMatrix, fₕ::Real, Δf::Real, δt::Real, args...; kw...) =
-            $dedisperse(I, $C(fₕ, Δf, size(I, 1), δt, args...; $_mergekw($C, size(I, 2), kw)...))
+            $dedisperse(
+            I, $C(fₕ, Δf, size(I, 1), δt, args...; $_mergekw($C, size(I, 2), kw)...)
+        )
         $name!(out, I::AbstractMatrix, fₕ::Real, Δf::Real, δt::Real, args...; kw...) =
-            $dedisperse!(out, I, $C(fₕ, Δf, size(I, 1), δt, args...; $_mergekw($C, size(I, 2), kw)...))
+            $dedisperse!(
+            out,
+            I,
+            $C(fₕ, Δf, size(I, 1), δt, args...; $_mergekw($C, size(I, 2), kw)...),
+        )
 
         $name(spec::$D, args...; kw...) = $dedisperse(spec, $C(spec, args...; kw...))
-        $name!(out, spec::$D, args...; kw...) = $dedisperse!(out, spec, $C(spec, args...; kw...))
+        $name!(out, spec::$D, args...; kw...) =
+            $dedisperse!(out, spec, $C(spec, args...; kw...))
         # More specific than the plan-free methods on matrices, of which a
         # `DynamicSpectrum` is one.
         $name(spec::$D, a::Real, b::Real, c::Real, args...; kw...) =
@@ -94,21 +115,29 @@ macro dedispersion_api(name, name!, P, rest...)
         Base.@doc $doc $name
         Base.@doc $doc! $name!
     end
-    esc(ex)
+    return esc(ex)
 end
 
 function _apidoc(name, P, dmgrid)
-    dmforms = dmgrid ? """
-        $name(I, fₕ, Δf, δt, dms; kw...)
-        $name(I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)
-        $name(spec::DynamicSpectrum, dms; kw...)
-        $name(spec::DynamicSpectrum, dmₗ, dmₕ, ndms; kw...)
-    """ : """
-        $name(I, fₕ, Δf, δt; kw...)
-        $name(spec::DynamicSpectrum; kw...)
-    """
-    dmtext = dmgrid ? " and DM trials: `dms`, or `ndms` DMs evenly spaced from `dmₗ` to `dmₕ`" : ""
-    """
+    dmforms = if dmgrid
+        """
+            $name(I, fₕ, Δf, δt, dms; kw...)
+            $name(I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)
+            $name(spec::DynamicSpectrum, dms; kw...)
+            $name(spec::DynamicSpectrum, dmₗ, dmₕ, ndms; kw...)
+        """
+    else
+        """
+            $name(I, fₕ, Δf, δt; kw...)
+            $name(spec::DynamicSpectrum; kw...)
+        """
+    end
+    dmtext = if dmgrid
+        " and DM trials: `dms`, or `ndms` DMs evenly spaced from `dmₗ` to `dmₕ`"
+    else
+        ""
+    end
+    return """
         $name(I, plan::$P)
         $name(spec::DynamicSpectrum, plan::$P)
     $dmforms
@@ -126,16 +155,20 @@ function _apidoc(name, P, dmgrid)
 end
 
 function _apidoc!(name, name!, P, dmgrid)
-    dmforms = dmgrid ? """
-        $name!(out, I, fₕ, Δf, δt, dms; kw...)
-        $name!(out, I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)
-        $name!(out, spec::DynamicSpectrum, dms; kw...)
-        $name!(out, spec::DynamicSpectrum, dmₗ, dmₕ, ndms; kw...)
-    """ : """
-        $name!(out, I, fₕ, Δf, δt; kw...)
-        $name!(out, spec::DynamicSpectrum; kw...)
-    """
-    """
+    dmforms = if dmgrid
+        """
+            $name!(out, I, fₕ, Δf, δt, dms; kw...)
+            $name!(out, I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)
+            $name!(out, spec::DynamicSpectrum, dms; kw...)
+            $name!(out, spec::DynamicSpectrum, dmₗ, dmₕ, ndms; kw...)
+        """
+    else
+        """
+            $name!(out, I, fₕ, Δf, δt; kw...)
+            $name!(out, spec::DynamicSpectrum; kw...)
+        """
+    end
+    return """
         $name!(out, I, plan::$P)
         $name!(out, spec::DynamicSpectrum, plan::$P)
     $dmforms

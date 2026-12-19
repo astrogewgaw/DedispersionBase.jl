@@ -29,7 +29,14 @@ scratch), [`acctype`](@ref), the dispersion constant [`KDM`](@ref),
 """
 module DedispersionBase
 
-export AbstractDedispersionPlan, AbstractDedisperser, Dedisperser, dedisperse, dedisperse!, process!, reset!
+using LinearAlgebra: Adjoint, Transpose
+using TimeDomainRadioData:
+    DMTransform, DynamicSpectrum, bandwidth, descending, fhigh, info, sampletime, starttime
+
+import TimeDomainRadioData: dms, nchans, ndms, nsamples
+
+export AbstractDedispersionPlan, AbstractDedisperser, Dedisperser, dedisperse, dedisperse!
+export process!, reset!
 
 include("band.jl")
 include("types.jl")

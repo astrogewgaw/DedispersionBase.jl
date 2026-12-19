@@ -8,5 +8,5 @@ acctype(::Type{UInt8}) = Int32
 acctype(::Type{Int8}) = Int32
 acctype(::Type{Bool}) = Int32
 acctype(::Type{<:Integer}) = Int64
-acctype(::Type{T}) where {T<:AbstractFloat} = T
+acctype(::Type{T}) where {T <: AbstractFloat} = T
 acctype(::Type{<:Real}) = Float64

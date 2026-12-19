@@ -35,8 +35,8 @@ function appendrows(buf::Matrix, n::Int, X::AbstractMatrix)
         copyto!(view(new, 1:n, :), view(buf, 1:n, :))
         buf = new
     end
-    copyto!(view(buf, (n+1):m, :), X)
-    buf, m
+    copyto!(view(buf, (n + 1):m, :), X)
+    return buf, m
 end
 
 """
@@ -45,10 +45,10 @@ end
 Drops the first `used` of the `n` rows in use of `buf`, moving the rest up.
 """
 function droprows!(buf::Matrix, n::Int, used::Int)
-    @inbounds for c ∈ axes(buf, 2), t ∈ 1:(n-used)
-        buf[t, c] = buf[used+t, c]
+    @inbounds for c in axes(buf, 2), t in 1:(n - used)
+        buf[t, c] = buf[used + t, c]
     end
-    n - used
+    return n - used
 end
 
 """
@@ -67,7 +67,11 @@ dedisperser of their own.
 """
 function Dedisperser end
 
-Dedisperser(plan::AbstractDedispersionPlan, ::Type{T} = Float32) where {T<:Real} = StreamDedisperser(plan, T)
+function Dedisperser(
+        plan::AbstractDedispersionPlan, ::Type{T} = Float32
+    ) where {T <: Real}
+    return StreamDedisperser(plan, T)
+end
 
 """
     StreamDedisperser(plan, T = Float32)
@@ -78,15 +82,20 @@ the hooks [`streamhistory`](@ref), [`consumed`](@ref), [`streamblock`](@ref),
 [`dedisperse_stream!`](@ref), [`checkstream`](@ref) and
 [`streamreset!`](@ref).
 """
-mutable struct StreamDedisperser{P<:AbstractDedispersionPlan,T<:Real} <: AbstractDedisperser
+mutable struct StreamDedisperser{P <: AbstractDedispersionPlan, T <: Real} <:
+    AbstractDedisperser
     plan::P
     buf::Matrix{T}  # time-first: rows 1:n hold the pending samples
     n::Int
 end
 
-function StreamDedisperser(plan::P, ::Type{T} = Float32) where {P<:AbstractDedispersionPlan,T<:Real}
+function StreamDedisperser(
+        plan::P, ::Type{T} = Float32
+    ) where {P <: AbstractDedispersionPlan, T <: Real}
     checkstream(plan)
-    reset!(StreamDedisperser{P,T}(plan, Matrix{T}(undef, 0, nchans(plan)), 0))
+    return reset!(
+        StreamDedisperser{P, T}(plan, Matrix{T}(undef, 0, nchans(plan)), 0)
+    )
 end
 
 """
@@ -134,17 +143,22 @@ Dedisperses the buffered time-first samples `X`, whose first
 `streamhistory(plan)` rows are history, into `out`. By default, with no
 history, [`dedisperse_timefirst!`](@ref).
 """
-dedisperse_stream!(out, X, p::AbstractDedispersionPlan) = dedisperse_timefirst!(out, X, p)
+function dedisperse_stream!(out, X, p::AbstractDedispersionPlan)
+    return dedisperse_timefirst!(out, X, p)
+end
 
-function process!(sd::StreamDedisperser{P,T}, I::AbstractMatrix{<:Real}) where {P,T}
+function process!(sd::StreamDedisperser{P, T}, I::AbstractMatrix{<:Real}) where {P, T}
     p = sd.plan
     It = timefirst(I)
-    size(It, 2) == nchans(p) ||
-        throw(DimensionMismatch("input has $(size(It, 2)) channels, plan has $(nchans(p))"))
+    size(It, 2) == nchans(p) || throw(
+        DimensionMismatch(
+            "input has $(size(It, 2)) channels, plan has $(nchans(p))"
+        ),
+    )
     sd.buf, sd.n = appendrows(sd.buf, sd.n, It)
     A = outeltype(p, T)
     B = streamblock(p)
-    if B === nothing
+    return if B === nothing
         nout = max(0, nsamples(p, sd.n - streamhistory(p)))
         nout == 0 && return Matrix{A}(undef, 0, ndms(p))
         out = Matrix{A}(undef, nout, ndms(p))
@@ -153,8 +167,13 @@ function process!(sd::StreamDedisperser{P,T}, I::AbstractMatrix{<:Real}) where {
         out
     else
         k = sd.n ÷ B
-        outs = [dedisperse_timefirst!(Matrix{A}(undef, nsamples(p, B), ndms(p)),
-                                      view(sd.buf, ((j-1)*B+1):(j*B), :), p) for j ∈ 1:k]
+        outs = [
+            dedisperse_timefirst!(
+                Matrix{A}(undef, nsamples(p, B), ndms(p)),
+                view(sd.buf, ((j - 1) * B + 1):(j * B), :),
+                p,
+            ) for j in 1:k
+        ]
         sd.n = droprows!(sd.buf, sd.n, k * B)
         isempty(outs) ? Matrix{A}(undef, 0, ndms(p)) : reduce(vcat, outs)
     end
@@ -166,5 +185,5 @@ function reset!(sd::StreamDedisperser)
     fill!(view(sd.buf, 1:H, :), zero(eltype(sd.buf)))
     sd.n = H
     streamreset!(sd.plan)
-    sd
+    return sd
 end

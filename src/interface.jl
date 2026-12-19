@@ -1,6 +1,3 @@
-using TimeDomainRadioData: DMTransform, DynamicSpectrum, descending, fhigh, info, sampletime, starttime
-import TimeDomainRadioData: dms, nchans, ndms, nsamples
-
 """
     AbstractDedispersionPlan
 
@@ -45,8 +42,9 @@ default an `nsamples(plan, nt) × ndms(plan)` matrix of
 [`outeltype(plan, T)`](@ref outeltype), with no rows if there are too few
 samples.
 """
-allocout(p::AbstractDedispersionPlan, ::Type{T}, nt) where {T} =
-    Matrix{outeltype(p, T)}(undef, max(0, nsamples(p, nt)), ndms(p))
+function allocout(p::AbstractDedispersionPlan, ::Type{T}, nt) where {T}
+    return Matrix{outeltype(p, T)}(undef, max(0, nsamples(p, nt)), ndms(p))
+end
 
 """
     maxdelaytext(plan, nt)
@@ -63,10 +61,15 @@ the plan's number of channels and that `nt` is enough for at least one fully
 dedispersed sample.
 """
 function checkinput(p::AbstractDedispersionPlan, nt, nf)
-    nf == nchans(p) || throw(DimensionMismatch("input has $nf channels, plan has $(nchans(p))"))
-    nsamples(p, nt) ≥ 1 || throw(ArgumentError(
-        "$nt samples are too few to dedisperse fully: the largest delay is $(maxdelaytext(p, nt)) samples"))
-    nothing
+    nf == nchans(p) ||
+        throw(DimensionMismatch("input has $nf channels, plan has $(nchans(p))"))
+    nsamples(p, nt) ≥ 1 || throw(
+        ArgumentError(
+            "$nt samples are too few to dedisperse fully: the largest delay is " *
+                "$(maxdelaytext(p, nt)) samples",
+        ),
+    )
+    return nothing
 end
 
 """
@@ -79,8 +82,9 @@ function checkio(out, It, p::AbstractDedispersionPlan)
     nt, nf = size(It)
     checkinput(p, nt, nf)
     sz = (nsamples(p, nt), ndms(p))
-    size(out) == sz || throw(DimensionMismatch("output has size $(size(out)), expected $sz"))
-    nothing
+    size(out) == sz ||
+        throw(DimensionMismatch("output has size $(size(out)), expected $sz"))
+    return nothing
 end
 
 """
@@ -92,7 +96,7 @@ with [`checkio`](@ref), runs [`dedisperse_kernel!`](@ref), and returns `out`.
 function dedisperse_timefirst!(out, It, p::AbstractDedispersionPlan)
     checkio(out, It, p)
     dedisperse_kernel!(out, It, p)
-    out
+    return out
 end
 
 """
@@ -112,8 +116,9 @@ is, without a copy.
 The same on the data of `spec`, put highest frequency first, and returns `out`
 wrapped as a `DMTransform` (see [`wrap`](@ref)).
 """
-dedisperse!(out, I::AbstractMatrix{<:Real}, p::AbstractDedispersionPlan) =
-    dedisperse_timefirst!(out, timefirst(I), p)
+function dedisperse!(out, I::AbstractMatrix{<:Real}, p::AbstractDedispersionPlan)
+    return dedisperse_timefirst!(out, timefirst(I), p)
+end
 
 """
     dedisperse(I, plan)
@@ -122,8 +127,11 @@ dedisperse!(out, I::AbstractMatrix{<:Real}, p::AbstractDedispersionPlan) =
 Allocating version of [`dedisperse!`](@ref), with an output made by
 [`allocout`](@ref).
 """
-dedisperse(I::AbstractMatrix{T}, p::AbstractDedispersionPlan) where {T<:Real} =
-    dedisperse!(allocout(p, T, size(I, 2)), I, p)
+function dedisperse(
+        I::AbstractMatrix{T}, p::AbstractDedispersionPlan
+    ) where {T <: Real}
+    return dedisperse!(allocout(p, T, size(I, 2)), I, p)
+end
 
 # Methods on TimeDomainRadioData's `DynamicSpectrum`, which carries its own
 # frequencies and sampling time, and is put highest-frequency first with
@@ -134,7 +142,9 @@ dedisperse(I::AbstractMatrix{T}, p::AbstractDedispersionPlan) where {T<:Real} =
 
 Number of output samples `plan` produces from `spec`.
 """
-nsamples(p::AbstractDedispersionPlan, spec::DynamicSpectrum) = nsamples(p, nsamples(spec))
+function nsamples(p::AbstractDedispersionPlan, spec::DynamicSpectrum)
+    return nsamples(p, nsamples(spec))
+end
 
 """
     outsampletime(plan, δt)
@@ -167,15 +177,21 @@ outreffreq(::AbstractDedispersionPlan, spec) = fhigh(spec)
 time, start time and reference frequency given by [`outsampletime`](@ref),
 [`outstartoffset`](@ref) and [`outreffreq`](@ref).
 """
-function wrap(out::AbstractMatrix, spec::DynamicSpectrum, p::AbstractDedispersionPlan)
+function wrap(
+        out::AbstractMatrix, spec::DynamicSpectrum, p::AbstractDedispersionPlan
+    )
     δt = sampletime(spec)
     o = outstartoffset(p)
     t₀ = o == 0 ? starttime(spec) : starttime(spec) + o * δt / 86400
-    DMTransform(out, dms(p), outsampletime(p, δt), t₀, info(spec), outreffreq(p, spec))
+    return DMTransform(
+        out, dms(p), outsampletime(p, δt), t₀, info(spec), outreffreq(p, spec)
+    )
 end
 
-dedisperse(spec::DynamicSpectrum, p::AbstractDedispersionPlan) =
-    wrap(dedisperse(parent(descending(spec)), p), spec, p)
+function dedisperse(spec::DynamicSpectrum, p::AbstractDedispersionPlan)
+    return wrap(dedisperse(parent(descending(spec)), p), spec, p)
+end
 
-dedisperse!(out, spec::DynamicSpectrum, p::AbstractDedispersionPlan) =
-    wrap(dedisperse!(out, parent(descending(spec)), p), spec, p)
+function dedisperse!(out, spec::DynamicSpectrum, p::AbstractDedispersionPlan)
+    return wrap(dedisperse!(out, parent(descending(spec)), p), spec, p)
+end

@@ -1,5 +1,3 @@
-using LinearAlgebra: Adjoint, Transpose
-
 """
     timefirst(I)
 
@@ -7,8 +5,8 @@ The `nt × nf` (time-first) layout of the `nf × nt` dynamic spectrum `I`: the
 parent of a lazy transpose, or else a transposed copy.
 """
 timefirst(I::AbstractMatrix) = transpose_blocked(I)
-timefirst(I::Union{Transpose{<:Real},Adjoint{<:Real}}) = parent(I)
-timefirst(I::PermutedDimsArray{<:Real,2,(2, 1)}) = parent(I)
+timefirst(I::Union{Transpose{<:Real}, Adjoint{<:Real}}) = parent(I)
+timefirst(I::PermutedDimsArray{<:Real, 2, (2, 1)}) = parent(I)
 
 """
     transpose_blocked(A)
@@ -16,7 +14,9 @@ timefirst(I::PermutedDimsArray{<:Real,2,(2, 1)}) = parent(I)
 A transposed copy of `A`, made tile by tile on `Threads.nthreads()` tasks. See
 [`transpose_blocked!`](@ref).
 """
-transpose_blocked(A::AbstractMatrix{T}) where {T} = transpose_blocked!(Matrix{T}(undef, reverse(size(A))), A)
+function transpose_blocked(A::AbstractMatrix{T}) where {T}
+    return transpose_blocked!(Matrix{T}(undef, reverse(size(A))), A)
+end
 
 """
     transpose_blocked!(B, A)
@@ -32,7 +32,8 @@ all share a few L1 sets and evict each other.
 """
 function transpose_blocked!(B::AbstractMatrix, A::AbstractMatrix{T}) where {T}
     m, n = size(A)
-    size(B) == (n, m) || throw(DimensionMismatch("output has size $(size(B)), expected $((n, m))"))
+    size(B) == (n, m) ||
+        throw(DimensionMismatch("output has size $(size(B)), expected $((n, m))"))
     Base.require_one_based_indexing(B)
     (m == 0 || n == 0) && return B
     bi = 64
@@ -40,29 +41,29 @@ function transpose_blocked!(B::AbstractMatrix, A::AbstractMatrix{T}) where {T}
     blocks = 1:bj:n
     ntasks = min(Threads.nthreads(), length(blocks))
     chunks = Iterators.partition(blocks, cld(length(blocks), max(1, ntasks)))
-    @sync for chunk ∈ chunks
+    @sync for chunk in chunks
         Threads.@spawn transpose_tiles!(B, A, chunk, bi, bj)
     end
-    B
+    return B
 end
 
 function transpose_tiles!(B, A, j0s, bi, bj)
     m, n = size(A)
     i₁, j₁ = firstindex(A, 1) - 1, firstindex(A, 2) - 1
     buf = Matrix{eltype(A)}(undef, bj, bi)
-    @inbounds for j0 ∈ j0s, i0 ∈ 1:bi:m
+    @inbounds for j0 in j0s, i0 in 1:bi:m
         ni = min(bi, m - i0 + 1)
         nj = min(bj, n - j0 + 1)
-        for jj ∈ 1:nj
-            @simd for ii ∈ 1:ni
-                buf[jj, ii] = A[i₁+i0+ii-1, j₁+j0+jj-1]
+        for jj in 1:nj
+            @simd for ii in 1:ni
+                buf[jj, ii] = A[i₁ + i0 + ii - 1, j₁ + j0 + jj - 1]
             end
         end
-        for ii ∈ 1:ni
-            @simd for jj ∈ 1:nj
-                B[j0+jj-1, i0+ii-1] = buf[jj, ii]
+        for ii in 1:ni
+            @simd for jj in 1:nj
+                B[j0 + jj - 1, i0 + ii - 1] = buf[jj, ii]
             end
         end
     end
-    B
+    return B
 end

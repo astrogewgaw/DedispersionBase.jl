@@ -1,9 +1,28 @@
+using Aqua
 using Test
 using Random
 using DedispersionBase
-using DedispersionBase: @dedispersion_api, @planforms, KDM, StreamDedisperser, acctype, appendrows, chanfreq, checkband, checkdms,
-    delay, droprows!, nchans, outeltype, outreffreq, outsampletime, outstartoffset, tforeach, timefirst,
-    transpose_blocked, transpose_blocked!
+using DedispersionBase:
+    @dedispersion_api,
+    @planforms,
+    KDM,
+    StreamDedisperser,
+    acctype,
+    appendrows,
+    chanfreq,
+    checkband,
+    checkdms,
+    delay,
+    droprows!,
+    nchans,
+    outeltype,
+    outreffreq,
+    outsampletime,
+    outstartoffset,
+    tforeach,
+    timefirst,
+    transpose_blocked,
+    transpose_blocked!
 using TimeDomainRadioData
 
 # A toy plan: the sum over channels of the input, each shifted by its delay.
@@ -20,9 +39,10 @@ DedispersionBase.nsamples(p::ShiftPlan, nt::Integer) = nt - maximum(p.delays)
 DedispersionBase.outsampletime(p::ShiftPlan, δt) = p.ds * δt
 
 function DedispersionBase.dedisperse_kernel!(out, It, p::ShiftPlan)
-    for t ∈ axes(out, 1)
-        out[t, 1] = sum(It[t+p.delays[c], c] for c ∈ axes(It, 2))
+    for t in axes(out, 1)
+        out[t, 1] = sum(It[t + p.delays[c], c] for c in axes(It, 2))
     end
+    return nothing
 end
 
 # The same, with its output shifted in time and referred to another frequency.
@@ -34,7 +54,9 @@ DedispersionBase.nsamples(::LatePlan, nt::Integer) = nt
 DedispersionBase.outstartoffset(::LatePlan) = -3
 DedispersionBase.outreffreq(::LatePlan, spec) = 100.0
 DedispersionBase.outeltype(::LatePlan, ::Type) = Float32
-DedispersionBase.dedisperse_kernel!(out, It, ::LatePlan) = (out .= sum(It; dims=2); out)
+function DedispersionBase.dedisperse_kernel!(out, It, ::LatePlan)
+    return (out .= sum(It; dims = 2); out)
+end
 
 # A plan built from a band, with the forms of every package's API.
 struct BandPlan <: AbstractDedispersionPlan
@@ -42,19 +64,26 @@ struct BandPlan <: AbstractDedispersionPlan
     dms::Vector{Float64}
     scale::Int
 end
-function BandPlan(fₕ::Real, Δf::Real, nf::Integer, δt::Real, dms::AbstractVector{<:Real}; scale = 1)
+function BandPlan(
+        fₕ::Real, Δf::Real, nf::Integer, δt::Real, dms::AbstractVector{<:Real}; scale = 1
+    )
     checkband(fₕ, Δf, nf, δt)
     checkdms(dms)
-    BandPlan([delay(chanfreq(fₕ, Δf, nf, c), fₕ, δt, dm) for c ∈ 1:nf, dm ∈ dms], collect(dms), scale)
+    return BandPlan(
+        [delay(chanfreq(fₕ, Δf, nf, c), fₕ, δt, dm) for c in 1:nf, dm in dms],
+        collect(dms),
+        scale,
+    )
 end
 DedispersionBase.nchans(p::BandPlan) = size(p.delays, 1)
 DedispersionBase.ndms(p::BandPlan) = length(p.dms)
 DedispersionBase.dms(p::BandPlan) = p.dms
 DedispersionBase.nsamples(p::BandPlan, nt::Integer) = nt - maximum(p.delays)
 function DedispersionBase.dedisperse_kernel!(out, It, p::BandPlan)
-    for d ∈ axes(out, 2), t ∈ axes(out, 1)
-        out[t, d] = p.scale * sum(It[t+p.delays[c, d], c] for c ∈ axes(It, 2))
+    for d in axes(out, 2), t in axes(out, 1)
+        out[t, d] = p.scale * sum(It[t + p.delays[c, d], c] for c in axes(It, 2))
     end
+    return nothing
 end
 @planforms BandPlan
 @dedispersion_api bdd bdd! BandPlan
@@ -67,16 +96,18 @@ DedispersionBase.ndms(::LookbackPlan) = 1
 DedispersionBase.dms(::LookbackPlan) = [0.0]
 DedispersionBase.nsamples(::LookbackPlan, nt::Integer) = nt
 DedispersionBase.outeltype(::LookbackPlan, ::Type) = Float64
-DedispersionBase.dedisperse_kernel!(out, It, ::LookbackPlan) =
-    for t ∈ axes(out, 1)
-        out[t, 1] = (t > 1 ? It[t-1, 1] : 0.0) + It[t, 1]
+function DedispersionBase.dedisperse_kernel!(out, It, ::LookbackPlan)
+    for t in axes(out, 1)
+        out[t, 1] = (t > 1 ? It[t - 1, 1] : 0.0) + It[t, 1]
     end
+    return nothing
+end
 DedispersionBase.streamhistory(::LookbackPlan) = 1
 function DedispersionBase.dedisperse_stream!(out, X, ::LookbackPlan)
-    for t ∈ axes(out, 1)
-        out[t, 1] = X[t, 1] + X[t+1, 1]
+    for t in axes(out, 1)
+        out[t, 1] = X[t, 1] + X[t + 1, 1]
     end
-    out
+    return out
 end
 
 # Output `u` sums input samples `2u - 1` and `2u`.
@@ -86,10 +117,12 @@ DedispersionBase.ndms(::PairPlan) = 1
 DedispersionBase.dms(::PairPlan) = [0.0]
 DedispersionBase.nsamples(::PairPlan, nt::Integer) = nt ÷ 2
 DedispersionBase.outeltype(::PairPlan, ::Type) = Float64
-DedispersionBase.dedisperse_kernel!(out, It, ::PairPlan) =
-    for u ∈ axes(out, 1)
-        out[u, 1] = It[2u-1, 1] + It[2u, 1]
+function DedispersionBase.dedisperse_kernel!(out, It, ::PairPlan)
+    for u in axes(out, 1)
+        out[u, 1] = It[2u - 1, 1] + It[2u, 1]
     end
+    return nothing
+end
 DedispersionBase.consumed(::PairPlan, nout) = 2nout
 
 # A stateful plan for blocks of exactly 4 samples: a running sum.
@@ -101,25 +134,34 @@ DedispersionBase.ndms(::RunningPlan) = 1
 DedispersionBase.dms(::RunningPlan) = [0.0]
 DedispersionBase.nsamples(::RunningPlan, nt::Integer) = nt
 DedispersionBase.outeltype(::RunningPlan, ::Type) = Float64
-DedispersionBase.checkinput(::RunningPlan, nt, nf) = nt == 4 || throw(DimensionMismatch("blocks of 4"))
+function DedispersionBase.checkinput(::RunningPlan, nt, nf)
+    return nt == 4 || throw(DimensionMismatch("blocks of 4"))
+end
 DedispersionBase.streamblock(::RunningPlan) = 4
 DedispersionBase.streamreset!(p::RunningPlan) = (p.total[] = 0.0)
-DedispersionBase.dedisperse_kernel!(out, It, p::RunningPlan) =
-    for t ∈ axes(out, 1)
+function DedispersionBase.dedisperse_kernel!(out, It, p::RunningPlan)
+    for t in axes(out, 1)
         out[t, 1] = (p.total[] += It[t, 1])
     end
+    return nothing
+end
 
 function stream(sd, I, sizes)
     outs = Matrix[]
     t = 0
-    for nb ∈ sizes
-        push!(outs, process!(sd, I[:, (t+1):(t+nb)]))
+    for nb in sizes
+        push!(outs, process!(sd, I[:, (t + 1):(t + nb)]))
         t += nb
     end
-    reduce(vcat, outs)
+    return reduce(vcat, outs)
 end
 
-naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for t ∈ 1:nsamples(p, size(I, 2)), _ ∈ 1:1]
+function naive(I, p::ShiftPlan)
+    return [
+        sum(Int(I[c, t + p.delays[c]]) for c in axes(I, 1)) for
+            t in 1:nsamples(p, size(I, 2)), _ in 1:1
+    ]
+end
 
 @testset "DedispersionBase.jl" begin
     rng = Xoshiro(1)
@@ -132,18 +174,19 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test KDM == 4.1488064239e3
         @test chanfreq(500.0, 100.0, 4, 1) == 500.0
         @test chanfreq(500.0, 100.0, 4, 4) == 425.0
-        @test delay(400.0, 400.0, 1e-3, 100.0) == 0
-        @test delay(400.0, 800.0, 1e-3, 100.0) == round(Int, KDM * 100 * (1 / 400^2 - 1 / 800^2) / 1e-3)
-        @test delay(400.0, 800.0, 1e-3, 100.0; kdm=4000.0) ==
-            round(Int, 4000 * 100 * (1 / 400^2 - 1 / 800^2) / 1e-3)
-        @test checkband(500.0, 100.0, 4, 1e-3) == 425.0
-        @test checkband(500.0, 0.0, 1, 1e-3) == 500.0
-        @test_throws ArgumentError checkband(500.0, 100.0, 0, 1e-3)
-        @test_throws ArgumentError checkband(500.0, 100.0, 1, 1e-3; minchans=2)
+        @test delay(400.0, 400.0, 1.0e-3, 100.0) == 0
+        @test delay(400.0, 800.0, 1.0e-3, 100.0) ==
+            round(Int, KDM * 100 * (1 / 400^2 - 1 / 800^2) / 1.0e-3)
+        @test delay(400.0, 800.0, 1.0e-3, 100.0; kdm = 4000.0) ==
+            round(Int, 4000 * 100 * (1 / 400^2 - 1 / 800^2) / 1.0e-3)
+        @test checkband(500.0, 100.0, 4, 1.0e-3) == 425.0
+        @test checkband(500.0, 0.0, 1, 1.0e-3) == 500.0
+        @test_throws ArgumentError checkband(500.0, 100.0, 0, 1.0e-3)
+        @test_throws ArgumentError checkband(500.0, 100.0, 1, 1.0e-3; minchans = 2)
         @test_throws ArgumentError checkband(500.0, 100.0, 4, 0.0)
-        @test_throws ArgumentError checkband(500.0, -1.0, 4, 1e-3)
-        @test_throws ArgumentError checkband(500.0, 0.0, 4, 1e-3; strict=true)
-        @test_throws ArgumentError checkband(100.0, 200.0, 4, 1e-3)
+        @test_throws ArgumentError checkband(500.0, -1.0, 4, 1.0e-3)
+        @test_throws ArgumentError checkband(500.0, 0.0, 4, 1.0e-3; strict = true)
+        @test_throws ArgumentError checkband(100.0, 200.0, 4, 1.0e-3)
         @test checkdms([0.0, 1.0]) === nothing
         @test_throws ArgumentError checkdms(Float64[])
         @test_throws ArgumentError checkdms([-1.0])
@@ -157,10 +200,13 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test acctype(Rational{Int}) == Float64
     end
 
-    @testset "blocked transpose: $T, $(m) × $(n)" for T ∈ (UInt8, Float64), (m, n) ∈ ((1, 1), (3, 1000), (65, 257), (130, 300), (64, 4096))
+    @testset "blocked transpose: $T, $(m) × $(n)" for T in (UInt8, Float64),
+            (m, n) in ((1, 1), (3, 1000), (65, 257), (130, 300), (64, 4096))
+
         A = rand(rng, T, m, n)
         @test transpose_blocked(A) == permutedims(A)
-        @test transpose_blocked(view(A, :, 1:n÷2+1)) == permutedims(A[:, 1:n÷2+1])
+        @test transpose_blocked(view(A, :, 1:(n ÷ 2 + 1))) ==
+            permutedims(A[:, 1:(n ÷ 2 + 1)])
         B = zeros(T, n, m)
         @test transpose_blocked!(B, A) === B
         @test B == permutedims(A)
@@ -183,10 +229,12 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test timefirst(permutedims(It)) == It
     end
 
-    @testset "tforeach: n = $n, ntasks = $k" for n ∈ (0, 1, 7, 1000), k ∈ (1, 3, 64)
+    @testset "tforeach: n = $n, ntasks = $k" for n in (0, 1, 7, 1000),
+            k in (1, 3, 64)
+
         hits = zeros(Int, n)
         owner = zeros(Int, n)
-        tforeach(n; ntasks=k) do i, tid
+        tforeach(n; ntasks = k) do i, tid
             hits[i] += 1
             owner[i] = tid
         end
@@ -196,7 +244,9 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         # Per-task scratch, made once per task.
         made = Threads.Atomic{Int}(0)
         sums = zeros(Int, n)
-        tforeach(n; ntasks=k, scratch=_ -> (Threads.atomic_add!(made, 1); zeros(Int, 1))) do i, s
+        tforeach(
+            n; ntasks = k, scratch = _ -> (Threads.atomic_add!(made, 1); zeros(Int, 1))
+        ) do i, s
             s[1] += i
             sums[i] = i
         end
@@ -226,16 +276,25 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
     @testset "DynamicSpectrum" begin
         I = rand(rng, UInt8, 3, 50)
         p = ShiftPlan([0, 2, 5], 2)
-        spec = DynamicSpectrum(I; fch1=1500.0, foff=-1.0, tsamp=1e-3, tstart=60000.0,
-                               info=ObservationInfo(source="toy"))
+        spec = DynamicSpectrum(
+            I;
+            fch1 = 1500.0,
+            foff = -1.0,
+            tsamp = 1.0e-3,
+            tstart = 60000.0,
+            info = ObservationInfo(source = "toy"),
+        )
         @test nsamples(p, spec) == 45
         dmt = dedisperse(spec, p)
         @test dmt isa DMTransform
         @test parent(dmt) == naive(I, p)
         @test dms(dmt) == [10.0]
-        @test (sampletime(dmt), starttime(dmt), reffreq(dmt), source(dmt)) == (2e-3, 60000.0, 1500.0, "toy")
+        @test (sampletime(dmt), starttime(dmt), reffreq(dmt), source(dmt)) ==
+            (2.0e-3, 60000.0, 1500.0, "toy")
 
-        up = DynamicSpectrum(reverse(I; dims=1); fch1=1498.0, foff=1.0, tsamp=1e-3)
+        up = DynamicSpectrum(
+            reverse(I; dims = 1); fch1 = 1498.0, foff = 1.0, tsamp = 1.0e-3
+        )
         @test parent(dedisperse(up, p)) == parent(dmt)
 
         out = zeros(Int32, 45, 1)
@@ -243,16 +302,18 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test r isa DMTransform && parent(r) === out && r == dmt
 
         q = LatePlan()
-        s2 = DynamicSpectrum(rand(rng, 2, 10); fch1=1500.0, foff=-1.0, tsamp=1e-3, tstart=60000.0)
+        s2 = DynamicSpectrum(
+            rand(rng, 2, 10); fch1 = 1500.0, foff = -1.0, tsamp = 1.0e-3, tstart = 60000.0
+        )
         d2 = dedisperse(s2, q)
         @test eltype(d2) == Float32
-        @test starttime(d2) == 60000.0 - 3 * 1e-3 / 86400
+        @test starttime(d2) == 60000.0 - 3 * 1.0e-3 / 86400
         @test reffreq(d2) == 100.0
     end
 
     @testset "@planforms and @dedispersion_api" begin
         I = rand(rng, UInt8, 8, 3000)
-        fₕ, Δf, δt = 1500.0, 200.0, 1e-3
+        fₕ, Δf, δt = 1500.0, 200.0, 1.0e-3
         p = BandPlan(fₕ, Δf, 8, δt, range(0, 50, 6))
         ref = bdd(I, p)
         @test ref == dedisperse(I, p)
@@ -260,7 +321,7 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         @test bdd(I, fₕ, Δf, δt, range(0, 50, 6)) == ref
         @test bdd(I, fₕ, Δf, δt, 0.0, 50.0, 6) == ref
         @test bdd(I, fₕ, Δf, δt, 0, 50, 6) == ref
-        @test bdd(I, fₕ, Δf, δt, 0.0, 50.0, 6; scale=2) == 2ref
+        @test bdd(I, fₕ, Δf, δt, 0.0, 50.0, 6; scale = 2) == 2ref
         out = similar(ref)
         @test bdd!(out, I, p) === out && out == ref
         fill!(out, 0)
@@ -268,26 +329,41 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         fill!(out, 0)
         @test bdd!(out, I, fₕ, Δf, δt, range(0, 50, 6)) == ref
 
-        spec = DynamicSpectrum(I; fch1=fₕ, foff=-Δf / 8, tsamp=δt, tstart=60000.0)
+        spec = DynamicSpectrum(I; fch1 = fₕ, foff = -Δf / 8, tsamp = δt, tstart = 60000.0)
         @test BandPlan(spec, range(0, 50, 6)).delays == p.delays
         @test BandPlan(spec, 0.0, 50.0, 6).delays == p.delays
-        for d ∈ (bdd(spec, p), bdd(spec, range(0, 50, 6)), bdd(spec, 0.0, 50.0, 6), bdd(spec, 0, 50, 6))
+        for d in (
+                bdd(spec, p),
+                bdd(spec, range(0, 50, 6)),
+                bdd(spec, 0.0, 50.0, 6),
+                bdd(spec, 0, 50, 6),
+            )
             @test d isa DMTransform && parent(d) == ref && starttime(d) == 60000.0
         end
-        @test parent(bdd(spec, 0.0, 50.0, 6; scale=2)) == 2ref
-        for r ∈ (bdd!(similar(ref), spec, p), bdd!(similar(ref), spec, range(0, 50, 6)),
-                 bdd!(similar(ref), spec, 0.0, 50.0, 6))
+        @test parent(bdd(spec, 0.0, 50.0, 6; scale = 2)) == 2ref
+        for r in (
+                bdd!(similar(ref), spec, p),
+                bdd!(similar(ref), spec, range(0, 50, 6)),
+                bdd!(similar(ref), spec, 0.0, 50.0, 6),
+            )
             @test r isa DMTransform && parent(r) == ref
         end
-        @test occursin("bdd(I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)", string(@doc bdd))
+        @test occursin(
+            "bdd(I, fₕ, Δf, δt, dmₗ, dmₕ, ndms; kw...)", string(@doc bdd)
+        )
         @test occursin("bdd!(out, I, plan::BandPlan)", string(@doc bdd!))
     end
 
-    @testset "Dedisperser: $name" for (name, p, ref, sizes) ∈ (
-        ("delays", BandPlan(1500.0, 200.0, 8, 1e-3, range(0, 50, 6)), nothing, (1, 37, 500, 0, 2462)),
-        ("history", LookbackPlan(), nothing, (1, 1, 7, 991, 1000)),
-        ("consumed", PairPlan(), nothing, (1, 2, 3, 995, 999)),
-    )
+    @testset "Dedisperser: $name" for (name, p, ref, sizes) in (
+            (
+                "delays",
+                BandPlan(1500.0, 200.0, 8, 1.0e-3, range(0, 50, 6)),
+                nothing,
+                (1, 37, 500, 0, 2462),
+            ),
+            ("history", LookbackPlan(), nothing, (1, 1, 7, 991, 1000)),
+            ("consumed", PairPlan(), nothing, (1, 2, 3, 995, 999)),
+        )
         nf = nchans(p)
         I = rand(rng, UInt8, nf, sum(sizes))
         whole = dedisperse(Float32.(I), p)
@@ -325,10 +401,8 @@ naive(I, p::ShiftPlan) = [sum(Int(I[c, t+p.delays[c]]) for c ∈ axes(I, 1)) for
         n = droprows!(buf, n, 3)
         @test n == 2 && buf[1:n, :] == [4 40; 5 50]
     end
-end
 
-using Aqua
-
-@testset "Aqua" begin
-    Aqua.test_all(DedispersionBase)
+    @testset "Aqua" begin
+        Aqua.test_all(DedispersionBase)
+    end
 end
