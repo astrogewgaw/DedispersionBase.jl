@@ -1,5 +1,5 @@
-using TimeDomainData: DMTransform, DynamicSpectrum, descending, fhigh, info, sampletime, starttime
-import TimeDomainData: dms, nchans, ndms, nsamples
+using TimeDomainRadioData: DMTransform, DynamicSpectrum, descending, fhigh, info, sampletime, starttime
+import TimeDomainRadioData: dms, nchans, ndms, nsamples
 
 """
     AbstractDedispersionPlan
@@ -125,7 +125,7 @@ Allocating version of [`dedisperse!`](@ref), with an output made by
 dedisperse(I::AbstractMatrix{T}, p::AbstractDedispersionPlan) where {T<:Real} =
     dedisperse!(allocout(p, T, size(I, 2)), I, p)
 
-# Methods on TimeDomainData's `DynamicSpectrum`, which carries its own
+# Methods on TimeDomainRadioData's `DynamicSpectrum`, which carries its own
 # frequencies and sampling time, and is put highest-frequency first with
 # `descending`, so none of `fₕ`, `Δf`, `δt` need to be passed.
 

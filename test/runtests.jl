@@ -4,7 +4,7 @@ using DedispersionBase
 using DedispersionBase: @dedispersion_api, @planforms, KDM, StreamDedisperser, acctype, appendrows, chanfreq, checkband, checkdms,
     delay, droprows!, nchans, outeltype, outreffreq, outsampletime, outstartoffset, tforeach, timefirst,
     transpose_blocked, transpose_blocked!
-using TimeDomainData
+using TimeDomainRadioData
 
 # A toy plan: the sum over channels of the input, each shifted by its delay.
 struct ShiftPlan <: AbstractDedispersionPlan

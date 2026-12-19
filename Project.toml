@@ -8,12 +8,12 @@ projects = ["test"]
 
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-TimeDomainData = "05de5e89-5509-4d12-b219-f9b67abd371d"
+TimeDomainRadioData = "05de5e89-5509-4d12-b219-f9b67abd371d"
 
 [sources]
-TimeDomainData = {path = "../TimeDomainData"}
+TimeDomainRadioData = {path = "../TimeDomainRadioData"}
 
 [compat]
 LinearAlgebra = "1"
-TimeDomainData = "0.1"
+TimeDomainRadioData = "0.1"
 julia = "1.10"

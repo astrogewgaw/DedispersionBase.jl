@@ -8,7 +8,7 @@ A plan type subtypes [`AbstractDedispersionPlan`](@ref) and adds methods for
 
   - [`dedisperse`](@ref) and [`dedisperse!`](@ref) on `nf × nt` matrices and on
     lazy transposes of time-first data, with the input and output checked;
-  - the same on TimeDomainData `DynamicSpectrum`s, returning `DMTransform`s;
+  - the same on TimeDomainRadioData `DynamicSpectrum`s, returning `DMTransform`s;
   - `nsamples(plan, spec)`.
 
 Every plan also streams: [`Dedisperser(plan)`](@ref Dedisperser) takes blocks

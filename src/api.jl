@@ -1,4 +1,4 @@
-using TimeDomainData: DynamicSpectrum, bandwidth, fhigh, sampletime
+using TimeDomainRadioData: DynamicSpectrum, bandwidth, fhigh, sampletime
 
 """
     blockkw(P, nt)
@@ -113,7 +113,7 @@ function _apidoc(name, P, dmgrid)
         $name(spec::DynamicSpectrum, plan::$P)
     $dmforms
     Dedisperses the `nf × nt` dynamic spectrum `I`, highest frequency first, or the
-    TimeDomainData `DynamicSpectrum` `spec`, with a [`$P`](@ref) plan: given, or
+    TimeDomainRadioData `DynamicSpectrum` `spec`, with a [`$P`](@ref) plan: given, or
     built from the band (`fₕ`, the centre of the highest channel, and `Δf`, the
     total bandwidth, both in MHz), the sampling time `δt` (in seconds)$dmtext, and
     the plan's keywords `kw`. A `spec` carries its own band and sampling time.
